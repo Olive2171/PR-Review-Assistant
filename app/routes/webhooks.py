@@ -44,6 +44,10 @@ async def github_webhook(request: Request):
     delivery_id=request.headers.get("X-GitHub-Delivery")
     payload = await request.json()
 
+    # GitHub sends a ping event when a webhook is first created. It is not a PR task.
+    if event_name != "pull_request":
+        return {"status": "ignored", "event": event_name}
+
     created_at=datetime.now().isoformat()
     action=payload.get("action")
     repository=payload.get("repository",{}).get("full_name")
@@ -128,6 +132,12 @@ def get_task_diff(task_id:int):
 
     if task is None:
         raise HTTPException(status_code=404,detail="Task not found")
+
+    if not task["repository"] or task["pull_request_number"] is None:
+        raise HTTPException(
+            status_code=400,
+            detail="This task is not a pull request task and cannot be reviewed.",
+        )
 
     url=(
         f"https://api.github.com/repos/{task['repository']}"

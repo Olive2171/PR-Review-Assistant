@@ -66,7 +66,7 @@
                 const response = await fetch(`/tasks/${taskId}/review`, {
                     method: "POST"
                 });
-                const data = await response.json();
+                const data = await readResponse(response);
 
                 if (!response.ok) {
                     throw new Error(data.detail || "审查失败");
@@ -90,7 +90,7 @@
 
             try {
                 const response = await fetch(`/tasks/${taskId}`);
-                const data = await response.json();
+                const data = await readResponse(response);
 
                 if (!response.ok) {
                     throw new Error(data.detail || "查询失败");
@@ -126,6 +126,15 @@
 
                 article.append(heading, result);
                 container.append(article);
+            }
+        }
+
+        async function readResponse(response) {
+            const body = await response.text();
+            try {
+                return JSON.parse(body);
+            } catch {
+                return { detail: body || `服务器返回错误（HTTP ${response.status}）` };
             }
         }
     </script>
