@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PR 审查助手</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 0 20px;
+            background: #f4f6f8;
+        }
+        main {
+            padding: 24px;
+            background: white;
+            border-radius: 12px;
+        }
+        input, button {
+            padding: 10px;
+            margin: 8px 4px 8px 0;
+        }
+        button {
+            cursor: pointer;
+        }
+        article {
+            margin-top: 16px;
+            padding: 16px;
+            background: #f4f6f8;
+            border-radius: 8px;
+        }
+        pre {
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>PR 审查助手</h1>
+        <p>输入任务编号，可以开始审查或查看已保存的结果。</p>
+
+        <label for="task-id">任务编号：</label>
+        <input id="task-id" type="number" min="1">
+        <button onclick="startReview()">开始审查</button>
+        <button onclick="loadResult()">查看已保存结果</button>
+
+        <p id="message"></p>
+        <div id="summary"></div>
+        <div id="reviews"></div>
+    </main>
+
+    <script>
+        async function startReview() {
+            const taskId = document.getElementById("task-id").value;
+            const message = document.getElementById("message");
+
+            if (!taskId) {
+                message.textContent = "请先输入任务编号。";
+                return;
+            }
+
+            message.textContent = "正在审查，请稍候……";
+
+            try {
+                const response = await fetch(`/tasks/${taskId}/review`, {
+                    method: "POST"
+                });
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || "审查失败");
+                }
+
+                showResult(data);
+                message.textContent = "审查完成。";
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        }
+
+        async function loadResult() {
+            const taskId = document.getElementById("task-id").value;
+            const message = document.getElementById("message");
+
+            if (!taskId) {
+                message.textContent = "请先输入任务编号。";
+                return;
+            }
+
+            try {
+                const response = await fetch(`/tasks/${taskId}`);
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.detail || "查询失败");
+                }
+
+                if (!data.review_result) {
+                    message.textContent = "这个任务还没有已保存的审查结果。";
+                    return;
+                }
+
+                data.reviews = JSON.parse(data.review_result);
+                showResult(data);
+                message.textContent = "已加载保存的审查结果。";
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        }
+
+        function showResult(data) {
+            document.getElementById("summary").textContent =
+                `${data.repository} 的 PR #${data.pull_request_number}`;
+
+            const container = document.getElementById("reviews");
+            container.replaceChildren();
+
+            for (const review of data.reviews) {
+                const article = document.createElement("article");
+                const heading = document.createElement("h2");
+                const result = document.createElement("pre");
+
+                heading.textContent = review.agent;
+                result.textContent = review.result || "没有审查内容";
+
+                article.append(heading, result);
+                container.append(article);
+            }
+        }
+    </script>
+</body>
+</html>
